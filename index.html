@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DANA - Dompet Digital Indonesia</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{
+  --blue:#118eea;
+  --dark:#0f1a2f;
+  --card:#1e2a4a;
+  --green:#00d67a;
+  --red:#ff4d4d;
+  --yellow:#ffb800;
+  --text:#ffffff;
+  --sub:#a8b4d0;
+  --bg:#0f1a2f;
+}
+*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+body{background:var(--bg);color:var(--text);overflow:hidden}
+.app{position:relative;width:100%;max-width:420px;margin:0 auto;height:100vh;display:flex;flex-direction:column}
+.page{position:absolute;inset:0;display:none;flex-direction:column;animation:slideIn .3s ease}
+.page.active{display:flex}
+.header{padding:20px;display:flex;justify-content:space-between;align-items:center}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-weight:bold}
+.saldo-card{background:linear-gradient(135deg,#1e2a4a 0%,#2d3b68 100%);margin:0 20px 20px;border-radius:20px;padding:25px;position:relative;overflow:hidden}
+.saldo-card::before{content:'';position:absolute;top:-50%;right:-20%;width:150px;height:150px;background:var(--blue);opacity:.1;border-radius:50%}
+.saldo-label{font-size:.9em;color:var(--sub)}
+.saldo-val{font-size:2.2em;font-weight:bold;margin:5px 0}
+.paylater{font-size:.85em;color:var(--sub);margin-top:15px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;padding:20px}
+.item{background:var(--card);border-radius:15px;text-align:center;padding:15px 5px;font-size:.75em;color:var(--sub);cursor:pointer;transition:transform .2s}
+.item:hover{transform:scale(1.05)}
+.item svg{width:28px;height:28px;margin-bottom:8px;fill:var(--text)}
+.btn-aksi{background:var(--green);color:#000;border:none;width:calc(100% - 40px);margin:10px 20px;padding:14px;border-radius:25px;font-size:1em;font-weight:bold;cursor:pointer}
+.bottom-bar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:420px;background:#1e2a4a;display:flex;justify-content:space-around;padding:8px 0;border-top:1px solid #2d3b68}
+.bottom-bar .tab{color:var(--sub);text-align:center;font-size:.65em;cursor:pointer;padding:4px;flex:1}
+.bottom-bar .tab svg{width:24px;height:24px;fill:currentColor;margin-bottom:2px}
+.bottom-bar .tab.active{color:var(--blue)}
+.list{padding:10px 20px}
+.list-item{background:var(--card);border-radius:10px;padding:12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-size:.9em}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;align-items:center;justify-content:center}
+.modal-content{background:var(--card);width:90%;max-width:360px;border-radius:20px;padding:25px;text-align:center;max-height:80vh;overflow-y:auto}
+.close{margin-top:15px;background:var(--red);border:none;color:#fff;padding:8px 16px;border-radius:10px;cursor:pointer}
+input,select{width:100%;padding:10px;margin-bottom:10px;border-radius:8px;border:none}
+.toggle-switch{position:relative;display:inline-block;width:40px;height:20px}
+.toggle-switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background-color:#ccc;transition:.4s;border-radius:20px}
+.slider:before{position:absolute;content:"";height:14px;width:14px;left:3px;bottom:3px;background-color:white;transition:.4s;border-radius:50%}
+input:checked + .slider{background-color:var(--green)}
+input:checked + .slider:before{transform:translateX(20px)}
+.onboard{position:fixed;inset:0;background:var(--dark);z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+.onboard-slide{display:none;flex-direction:column;align-items:center}
+.onboard-slide.active{display:flex}
+.onboard-slide svg{width:120px;height:120px;fill:var(--blue);margin-bottom:20px}
+.onboard-slide h2{margin-bottom:10px}
+.onboard-slide p{color:var(--sub);margin-bottom:20px}
+.dots{display:flex;gap:8px;margin:20px 0}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--sub)}
+.dot.active{background:var(--blue)}
+@keyframes slideIn{from{transform:translateX(100%)}to{transform:translateX(0)}}
+</style>
+</head>
+<body>
+<!-- Onboarding -->
+<div class="onboard" id="onboard">
+  <div class="onboard-slide active">
+    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/></svg>
+    <h2>Selamat Datang di DANA KW</h2>
+    <p>Dompet digital super-clone dalam 1 file HTML</p>
+  </div>
+  <div class="onboard-slide">
+    <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/></svg>
+    <h2>Semua Fitur Dummy</h2>
+    <p>Kirim, terima, scan, top-up, tagihan, investasi emas, PayLater, voucher, notifikasi, export PDF, dsb.</p>
+  </div>
+  <div class="onboard-slide">
+    <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+    <h2>Data Tersimpan</h2>
+    <p>Semua transaksi & setting tersimpan di browser (localStorage)</p>
+  </div>
+  <div class="dots">
+    <span class="dot active"></span>
+    <span class="dot"></span>
+    <span class="dot"></span>
+  </div>
+  <button class="btn-aksi" onclick="nextSlide()">Lanjut</button>
+</div>
+
+<!-- Halaman -->
+<div class="app">
+  <!-- Home -->
+  <div class="page active" id="home">
+    <div class="header">
+      <div>DANA</div>
+      <div class="avatar" onclick="gantiPage('profil')">U</div>
+    </div>
+    <div class="saldo-card">
+      <div class="saldo-label">Total Saldo</div>
+      <div class="saldo-val" id="saldoHome">Rp 0</div>
+      <div class="paylater">PayLater <span id="paylaterHome">Rp 0</span></div>
+    </div>
+    <div class="grid">
+      <div class="item" onclick="gantiPage('kirim')"><svg viewBox="0 0 24 24"><path d="M7 11h10v2H7zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>Kirim</div>
+      <div class="item" onclick="gantiPage('terima')"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/></svg>Terima</div>
+      <div class="item" onclick="gantiPage('scan')"><svg viewBox="0 0 24 24"><path d="M3 11h8V3H3v8zm2-6h4v4H5V5zM3 21h8v-8H3v8zm2-6h4v4H5v-4zM13 3v8h8V3h-8zm6 6h-4V5h4v4zM13 13h2v2h-2zM15 15h2v2h-2zM13 17h2v2h-2zM17 17h2v2h-2zM19 19h2v2h-2zM15 19h2v2h-2zM17 13h2v2h-2zM19 15h2v2h-2z"/></svg>Scan</div>
+      <div class="item" onclick="gantiPage('topup')"><svg viewBox="0 0 24 24"><path d="M20 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/></svg>TopUp</div>
+      <div class="item" onclick="gantiPage('pulsa')"><svg viewBox="0 0 24 24"><path d="M15.5 1h-8C6.12 1 5 2.12 5 3.5v17C5 21.88 6.12 23 7.5 23h8c1.38 0 2.5-1.12 2.5-2.5v-17C18 2.12 16.88 1 15.5 1zm-4 21c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4.5-4H7V4h9v14z"/></svg>Pulsa</div>
+      <div class="item" onclick="gantiPage('tagihan')"><svg viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>Tagihan</div>
+      <div class="item" onclick="gantiPage('emas')"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/></svg>Emas</div>
+      <div class="item" onclick="gantiPage('pl')"><svg viewBox="0 0 24 24"><path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/></svg>PayLater</div>
+      <div class="item" onclick="gantiPage('voucher')"><svg viewBox="0 0 24 24"><path d="M20 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/></svg>Voucher</div>
+      <div class="item" onclick="gantiPage('notif')"><svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>Notif</div>
+      <div class="item" onclick="gantiPage('settings')"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.04.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.5c-1.93 0-3.5-1.57-3.5-3.5s1.57-3.5 3.5-3.5 3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5z"/></svg>Settings</div>
+    </div>
+  </div>
+
+  <!-- Mutasi -->
+  <div class="page" id="mutasi">
+    <div class="header">
+      <button onclick="gantiPage('home')">←</button>
+      <div>Mutasi</div>
+      <button onclick="exportPDF()">PDF</button>
+    </div>
+    <div class="list">
+      <select id="filterMutasi" onchange="filterMutasi()">
+        <option value="hari">Hari Ini</option>
+        <option value="minggu">Minggu Ini</option>
+        <option value="bulan">Bulan Ini</option>
+      </select>
+      <div id="listMutasi" class="list" style="margin-top:10px;max-height:60vh;overflow-y:auto"></div>
+    </div>
+  </div>
+
+  <!-- Kirim -->
+  <div class="page" id="kirim">
+    <div class="header">
+      <button onclick="gantiPage('home')">←</button>
+      <div>Kirim Uang</div>
+    </div>
+    <div class="modal-content" style="margin:20px auto">
+      <input id="kirimNomor" type="text" placeholder="Nomor Tujuan">
+      <input id="kirimNominal" type="number" placeholder="Nominal">
+      <input id="kirimPIN" type="password" maxlength="6" placeholder="PIN (6 digit)">
+      <button class="btn-aksi" onclick="konfirmKirim()">Kirim</button>
+    </div>
+  </div>
+
+  <!-- Terima -->
+  <div class="page" id="terima">
+    <div class="header">
+      <button onclick="gantiPage('home')">←</button>
+      <div>Terima Uang</div>
+    </div>
+    <div class="modal-content" style="margin:20px auto">
+      <div class="qr-box">
+        <canvas id="qrCanvas" width="180" height="180"></canvas>
+        <p>Scan QR ini atau salin VA:</p>
+        <input id="vaNumber" value="8881234567890" readonly style="width:100%;text-align:center">
+        <button onclick="copyVA()" style="margin-top:10px">Salin VA</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scan -->
+  <div class="page" id="scan">
+    <div class="header">
+      <button onclick="gantiPage('home')">←</button>
+      <div>Scan QRIS</div>
+    </div>
+    <div class="modal-content" style="margin:20px auto">
+      <video id="videoScan" width="100%" style="border-radius:10px" autoplay></video>
+      <button onclick="stopScan()" style="margin-top:10px">Stop Scan</button>
+      <button onclick="simulasiScan()" style="margin-top:10px">Simulasi Scan</button>
+    </div>
+  </div>
+
+  <!-- TopUp -->
+  <div class="page" id="topup">
+    <div class="header">
+      <button onclick="gantiPage('home')">←</button>
+      <div>TopUp E-Wallet</div>
+    </div>
+    <div class="modal-content" style="margin:20px auto">
+      <select id="topUpWallet">
+        <option>OVO</option>
+        <option>GoPay</option>
+        <option>ShopeePay</option>
+        <option>LinkAja</option>
+      </select>
+      <input id="topUpNominal" type="number" placeholder="Nominal">
+      <button class="btn-aksi" onclick="konfirmTopUp()">TopUp</button>
+    </div>
+  </div>
+
+  <!-- Pulsa -->
+  <div class="page" id="pulsa">
+    <div class="header">
+      <button onclick="gantiPage('home')">←</button>
+      <div>Pulsa & Data</div>
+    </div>
+    <div class="modal-content" style="margin:20px auto">
+      <input id="pulsaNomor" type="text" placeholder="Nomor HP">
+      <select id="pulsaNominal">
+        <option value="5000">Rp 5.000</option>
+        <option value="10000">Rp 10.000</option>
+        <option value="20000">Rp 20.000</option>
+        <option value="50000">Rp 50.000</option>
+        <option value="100000">Rp 100.000</option>
+      </select>
+      <button class="btn-aksi" onclick="beliPulsa()">Beli</button>
+    </div>
+  </div>
+
+  <!-- Tagihan -->
+  <div class="page" id="tagihan">
+    <div class="header">
+      <button onclick="gantiPage('home')">←</button>
+      <div>Tagihan</div>
+    </div>
+    <div class="list">
+      <div class="list-item" onclick="tagihanPLN()">PLN</div>
+      <div class="list-item" onclick="tagihanBPJS()">BPJS Kesehatan</div>
+      <div class="list-item" onclick="tagihanPDAM()">PDAM</div>
+    </div>
+  </div>
+
+  <!-- Emas -->
+  <div class="page" id="emas">
+    <div class="header">
+      <button onclick="gantiPage('home')">←</button>
+      <div>Investasi Emas</div>
+    </div>
+    <div class="modal-content" style="margin:20px auto">
+      <p>Harga emas hari ini: <span id="hargaEmas"></span>/gram</p>
+      <input id="emasGram" type="number" placeholder="Gram" step="0.01">
+      <div style="display:flex;gap:10px;margin-top:10px">
+        <button class="btn-aksi" onclick="beliEmas()">Beli</button>
+        <button class="btn-aksi" onclick="jualEmas()">Jual</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PayLater -->
+  <div class="page" id="pl">
+    <div class="header">
+      <button onclick="gantiPage('home')">←</button>
+      <div>PayLater</div>
+    </div>
+    <div class="modal-content" style="margin:20px auto">
+      <p>Limit: <span id="plLimit"></span></p>
+      <p>Terpakai: <span id="plUsed"></span></p>
+      <div class="list" id="plList"></div>
+    </div>
+  </div>
+
+  <!-- Voucher -->
+  <div class="page" id="voucher">
+    <div class="header">
+      <button onclick="gantiPage('home')">←</button>
+      <div>Voucher</div>
+    </div>
+    <div class="modal-content" style="margin:20px auto">
+      <input id="kodeVoucher" placeholder="Kode voucher">
+      <button class="btn-aksi" onclick="klaimVoucher()">Klaim</button>
+      <div class="list" id="listVoucher"></div>
+    </div>
+  </div>
+
+  <!-- Notifikasi -->
+  <div class="page" id="notif">
+    <div class="header">
+      <button onclick="gantiPage('home')">←</button>
+      <div>Notifikasi</div>
+    </div>
+    <div class="list" id="listNotif"></div>
+  </div>
+
+  <!-- Profile -->
+  <div class="page" id="profil">
+    <div class="header">
+      <button onclick="gantiPage('home')">←</button>
+      <div>Profile</div>
+    </div>
+    <div class="modal-content" style="margin:20px auto">
+      <input id="profilNama" placeholder="Nama">
+      <input id="profilEmail" placeholder="Email">
+      <button class="btn-aksi" onclick="simpanProfil()">Simpan</button>
+      <hr style="margin:20px 0;border:none;border-top:1px solid var(--sub)">
+      <button onclick="gantiPage('security')" style="width:100%;margin-bottom:10px">Security Center</button>
+      <button onclick="gantiPage('settings')" style="width:100%;margin-bottom:10px">Settings</button>
+      <button onclick="gantiPage('about')" style="width:100%;margin-bottom:10px">About</button>
+      <button onclick="logout()" style="width:100%;background:var(--red)">Logout</button>
+    </div>
+  </div>
+
+  <!-- Security -->
+  <div class="page" id="security">
+    <div class="header">
+      <button onclick="gantiPage('profil')">←</button>
+      <div>Security Center</div>
+    </div>
+    <div class="modal-content" style="margin:20px auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px">
+        <span>PIN</span>
+        <label class="toggle-switch"><input type="checkbox" id="pinToggle"><span class="slider"></span></label>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px">
+        <span>Face ID</span>
+        <label class="toggle-switch"><input type="checkbox" id="faceToggle"><span class="slider"></span></label>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px">
+        <span>2FA</span>
+        <label class="toggle-switch"><input type="checkbox" id="twoFAToggle"><span class="slider"></span></label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="page" id="settings">
+    <div class="header">
+      <button onclick="gantiPage('profil')">←</button>
+      <div>Settings</div>
+    </div>
+    <div class="modal-content" style="margin:20px auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px">
+        <span>Dark Mode</span>
+        <label class="toggle-switch"><input type="checkbox" id="darkToggle" checked><span class="slider"></span></label>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px">
+        <span>Bahasa</span>
+        <select id="langSelect"><option>Indonesia</option><option>English</option></select>
+      </div>
+      <button onclick="clearData()" style="width:100%;margin-bottom:10px">Clear Data</button>
+      <button onclick="rateApp()" style="width:100%">Rate App</button>
+    </div>
+  </div>
+
+  <!-- About -->
+  <div class="page" id="about">
+    <div class="header">
+      <button onclick="gantiPage('profil')">←</button>
+      <div>About</div>
+    </div>
+    <div class="modal-content" style="margin:20px auto;text-align:left">
+      <p><b>Version:</b> 1.0.0</p>
+      <p><b>Build:</b> 2025-09-24</p>
+      <p><b>License:</b> MIT</p>
+      <hr style="margin:15px 0;border:none;border-top:1px solid var(--sub)">
+      <button onclick="alert('Privacy Policy: No data collected, all stored locally.')" style="width:100%;margin-bottom:10px">Privacy Policy</button>
+      <button onclick="alert('Terms & Conditions: For educational & demo purposes only.')" style="width:100%">Terms & Conditions</button>
+    </div>
+  </div>
+
+  <!-- Bottom Bar -->
+  <div class="bottom-bar">
+    <div class="tab active" onclick="gantiPage('home')"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Beranda</div>
+    <div class="tab" onclick="gantiPage('mutasi')"><svg viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>Mutasi</div>
+    <div class="tab" onclick="gantiPage('notif')"><svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>Notif</div>
+    <div class="tab" onclick="gantiPage('profil')"><svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>Profile</div>
+  </div>
+</div>
+
+<script>
+// ---------- STATE ----------
+let saldo=0, paylater=0, riwayat=[], notifs=[], vouchers=[], emasGram=0;
+const format=r=>'Rp '+r.toLocaleString('id');
+
+// ---------- ONBOARDING ----------
+let onboardSlide=0;
+const onboardSlides=document.querySelectorAll('.onboard-slide');
+const dots=document.querySelectorAll('.dot');
+function nextSlide(){
+  onboardSlides[onboardSlide].classList.remove('active');
+  dots[onboardSlide].classList.remove('active');
+  onboardSlide++;
+  if(onboardSlide>=onboardSlides.length){
+    localStorage.setItem('dana-onboard','done');
+    document.getElementById('onboard').style.display='none';
+    return;
+  }
+  onboardSlides[onboardSlide].classList.add('active');
+  dots[onboardSlide].classList.add('active');
+}
+if(localStorage.getItem('dana-onboard')==='done') document.getElementById('onboard').style.display='none';
+
+// ---------- HALAMAN ----------
+function gantiPage(page){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(page).classList.add('active');
+  document.querySelector(`[onclick="gantiPage('${page}')"]`).classList.add('active');
+  if(page==='mutasi') renderMutasi();
+  if(page==='notif') renderNotif();
+  if(page==='emas') updateHargaEmas();
+  if(page==='profil') loadProfil();
+  if(page==='voucher') renderVoucher();
+}
+
+// ---------- LOCAL STORAGE ----------
+function loadData(){
+  saldo=Number(localStorage.getItem('dana-saldo')||0);
+  paylater=Number(localStorage.getItem('dana-paylater')||0);
+  riwayat=JSON.parse(localStorage.getItem('dana-riwayat')||'[]');
+  notifs=JSON.parse(localStorage.getItem('dana-notif')||'[]');
+  vouchers=JSON.parse(localStorage.getItem('dana-voucher')||'[]');
+  emasGram=Number(localStorage.getItem('dana-emas')||0);
+  updateSaldoDisplay();
+}
+function saveData(){
+  localStorage.setItem('dana-saldo',saldo);
+  localStorage.setItem('dana-paylater',paylater);
+  localStorage.setItem('dana-riwayat',JSON.stringify(riwayat));
+  localStorage.setItem('dana-notif',JSON.stringify(notifs));
+  localStorage.setItem('dana-voucher',JSON.stringify(vouchers));
+  localStorage.setItem('dana-emas',emasGram);
+}
+function updateSaldoDisplay(){
+  document.querySelectorAll('#saldoHome,#saldoMutasi').forEach(el=>el.textContent=format(saldo));
+  document.querySelectorAll('#paylaterHome,#paylaterMutasi').forEach(el=>el.textContent=format(paylater));
+}
+
+// ---------- QUIZ ISI SALDO ----------
+const soal=[
+  {q:'7 x 8 = ?',pilihan:['54','56','58'],j:1},
+  {q:'1 KB = ? byte',pilihan:['1000','1024','512'],j:1},
+  {q:'Logo DANA dominan?',pilihan:['Biru','Hijau','Merah'],j:0}
+];
+let idx=0, benar=0;
+function bukaQuiz(){
+  idx=0; benar=0;
+  const modal=document.createElement('div');
+  modal.className='modal'; modal.id='modalQuiz'; modal.style.display='flex';
+  modal.innerHTML=`
+    <div class="modal-content">
+      <h3>Quiz 3 Soal</h3>
+      <div id="kontenQuiz"></div>
+      <div class="hasil" id="hasilQuiz"></div>
+      <button class="close" onclick="tutupQuiz()">Tutup</button>
+    </div>`;
+  document.body.appendChild(modal);
+  tampilSoal();
+}
+function tutupQuiz(){document.getElementById('modalQuiz').remove()}
+function tampilSoal(){
+  const k=document.getElementById('kontenQuiz');
+  if(idx>=soal.length){selesaiQuiz();return;}
+  const s=soal[idx];
+  k.innerHTML=`<div class="soal"><p><b>Soal ${idx+1}/3</b></p><p>${s.q}</p><div class="jawaban">${s.pilihan.map((p,i)=>`<button onclick="jawab(${i})">${p}</button>`).join('')}</div></div>`;
+}
+function jawab(i){
+  if(i===soal[idx].j) benar++;
+  idx++;
+  tampilSoal();
+}
+function selesaiQuiz(){
+  const hasil=document.getElementById('hasilQuiz');
+  if(benar>=2){
+    const tambah=Math.floor(Math.random()*(100000-10000+1))+10000;
+    saldo+=tambah;
+    riwayat.push({tgl:new Date().toISOString(),ket:'Quiz Isi Saldo',nilai:tambah});
+    notifs.push(`🎉 Kamu berhasil isi saldo ${format(tambah)} dari quiz!`);
+    hasil.innerHTML=`🎉 Benar ${benar}/3!<br>+${format(tambah)} ditambahkan.`;
+    saveData(); updateSaldoDisplay();
+  }else{
+    hasil.textContent='❌ Kurang dari 2 benar, coba lagi.';
+  }
+}
+
+// ---------- KIRIM UANG ----------
+function konfirmKirim(){
+  const nomor=document.getElementById('kirimNomor').value;
+  const nominal=Number(document.getElementById('kirimNominal').value);
+  const pin=document.getElementById('kirimPIN').value;
+  if(!nomor||!nominal||pin.length!==6){alert('Lengkapi semua field (PIN 6 digit)');return;}
+  if(nominal>saldo){alert('Saldo tidak cukup');return;}
+  saldo-=nominal;
+  riwayat.push({tgl:new Date().toISOString(),ket:`Kirim ke ${nomor}`,nilai:-nominal});
+  notifs.push(`💸 Kamu mengirim ${format(nominal)} ke ${nomor}`);
+  saveData(); updateSaldoDisplay();
+  alert('✅ Kirim berhasil!');
+  gantiPage('home');
+}
+
+// ---------- TERIMA / QR ----------
+function copyVA(){
+  navigator.clipboard.writeText(document.getElementById('vaNumber').value);
+  alert('VA disalin!');
+}
+function generateQR(){
+  const canvas=document.getElementById('qrCanvas');
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#000';
+  ctx.font='16px monospace';
+  ctx.fillText('8881234567890',20,90);
+}
+
+// ---------- SCAN ----------
+let stream;
+async function startScan(){
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    document.getElementById('videoScan').srcObject=stream;
+  }catch{alert('Kamera tidak tersedia');}
+}
+function stopScan(){
+  if(stream){stream.getTracks().forEach(t=>t.stop());}
+}
+function simulasiScan(){
+  stopScan();
+  gantiPage('kirim'); // redirect ke kirim uang
+}
+
+// ---------- TOPUP ----------
+function konfirmTopUp(){
+  const wallet=document.getElementById('topUpWallet').value;
+  const nominal=Number(document.getElementById('topUpNominal').value);
+  if(!nominal){alert('Masukkan nominal');return;}
+  saldo+=nominal;
+  riwayat.push({tgl:new Date().toISOString(),ket:`TopUp ${wallet}`,nilai:nominal});
+  notifs.push(`💰 TopUp ${format(nominal)} ke ${wallet} berhasil!`);
+  saveData(); updateSaldoDisplay();
+  alert('✅ TopUp berhasil!');
+  gantiPage('home');
+}
+
+// ---------- PULSA ----------
+function beliPulsa(){
+  const nomor=document.getElementById('pulsaNomor').value;
+  const nominal=Number(document.getElementById('pulsaNominal').value);
+  if(!nomor||!nominal){alert('Lengkapi data');return;}
+  if(nominal>saldo){alert('Saldo tidak cukup');return;}
+  saldo-=nominal;
+  riwayat.push({tgl:new Date().toISOString(),ket:`Pulsa ${nomor}`,nilai:-nominal});
+  notifs.push(`📱 Pulsa ${format(nominal)} untuk ${nomor} berhasil!`);
+  saveData(); updateSaldoDisplay();
+  alert('✅ Pulsa berhasil!');
+  gantiPage('home');
+}
+
+// ---------- TAGIHAN ----------
+function tagihanPLN(){
+  const id=prompt('ID Pelanggan PLN:');
+  if(!id)return;
+  const tagihan=Math.floor(Math.random()*500000)+100000;
+  if(confirm(`Tagihan PLN ID ${id}: ${format(tagihan)} ?`)){
+    if(tagihan>saldo){alert('Saldo tidak cukup');return;}
+    saldo-=tagihan;
+    riwayat.push({tgl:new Date().toISOString(),ket:`PLN ${id}`,nilai:-tagihan});
+    notifs.push(`⚡ Tagihan PLN ${format(tagihan)} dibayar!`);
+    saveData(); updateSaldoDisplay();
+    alert('✅ PLN berhasil dibayar!');
+  }
+}
+function tagihanBPJS(){
+  const no=prompt('Nomor BPJS:');
+  if(!no)return;
+  const tagihan=Math.floor(Math.random()*300000)+50000;
+  if(confirm(`Tagihan BPJS ${no}: ${format(tagihan)} ?`)){
+    if(tagihan>saldo){alert('Saldo tidak cukup');return;}
+    saldo-=tagihan;
+    riwayat.push({tgl:new Date().toISOString(),ket:`BPJS ${no}`,nilai:-tagihan});
+    notifs.push(`🏥 Tagihan BPJS ${format(tagihan)} dibayar!`);
+    saveData(); updateSaldoDisplay();
+    alert('✅ BPJS berhasil dibayar!');
+  }
+}
+function tagihanPDAM(){
+  const no=prompt('ID PDAM:');
+  if(!no)return;
+  const tagihan=Math.floor(Math.random()*200000)+30000;
+  if(confirm(`Tagihan PDAM ${no}: ${format(tagihan)} ?`)){
+    if(tagihan>saldo){alert('Saldo tidak cukup');return;}
+    saldo-=tagihan;
+    riwayat.push({tgl:new Date().toISOString(),ket:`PDAM ${no}`,nilai:-tagihan});
+    notifs.push(`💧 Tagihan PDAM ${format(tagihan)} dibayar!`);
+    saveData(); updateSaldoDisplay();
+    alert('✅ PDAM berhasil dibayar!');
+  }
+}
+
+// ---------- EMAS ----------
+function updateHargaEmas(){
+  const harga=Math.floor(Math.random()*1000000)+900000; // per gram
+  document.getElementById('hargaEmas').textContent=format(harga);
+}
+function beliEmas(){
+  const gram=Number(document.getElementById('emasGram').value);
+  if(!gram||gram<=0){alert('Masukkan gram');return;}
+  const harga=Number(document.getElementById('hargaEmas').textContent.replace(/[^0-9]/g,''));
+  const total=gram*harga;
+  if(total>saldo){alert('Saldo tidak cukup');return;}
+  saldo-=total;
+  emasGram+=gram;
+  riwayat.push({tgl:new Date().toISOString(),ket:`Beli Emas ${gram} gr`,nilai:-total});
+  notifs.push(`🥇 Beli emas ${gram} gr = ${format(total)}`);
+  saveData(); updateSaldoDisplay();
+  alert('✅ Beli emas berhasil!');
+}
+function jualEmas(){
+  const gram=Number(document.getElementById('emasGram').value);
+  if(!gram||gram<=0||gram>emasGram){alert('Gram tidak valid / tidak cukup');return;}
+  const harga=Number(document.getElementById('hargaEmas').textContent.replace(/[^0-9]/g,''));
+  const total=gram*harga;
+  saldo+=total;
+  emasGram-=gram;
+  riwayat.push({tgl:new Date().toISOString(),ket:`Jual Emas ${gram} gr`,nilai:total});
+  notifs.push(`🥇 Jual emas ${gram} gr = ${format(total)}`);
+  saveData(); updateSaldoDisplay();
+  alert('✅ Jual emas berhasil!');
+}
+
+// ---------- VOUCHER ----------
+function renderVoucher(){
+  const list=document.getElementById('listVoucher');
+  list.innerHTML='';
+  vouchers.forEach(v=>{
+    const div=document.createElement('div');
+    div.className='list-item';
+    div.innerHTML=`<div><b>${v.kode}</b><br>${v.ket}</div><button onclick="pakaiVoucher('${v.kode}')">Pakai</button>`;
+    list.appendChild(div);
+  });
+}
+function klaimVoucher(){
+  const kode=document.getElementById('kodeVoucher').value.toUpperCase();
+  if(!kode){alert('Masukkan kode');return;}
+  if(vouchers.find(v=>v.kode===kode)){alert('Sudah pernah diklaim');return;}
+  const potongan=Math.floor(Math.random()*20000)+5000;
+  vouchers.push({kode,ket:`Potongan ${format(potongan)}`,nilai:potongan});
+  notifs.push(`🎫 Voucher ${kode} diklaim! Potongan ${format(potongan)}`);
+  saveData();
+  alert('✅ Voucher berhasil diklaim!');
+  renderVoucher();
+}
+function pakaiVoucher(kode){
+  const v=vouchers.find(v=>v.kode===kode);
+  if(!v){alert('Voucher tidak valid');return;}
+  saldo+=v.nilai;
+  riwayat.push({tgl:new Date().toISOString(),ket:`Pakai voucher ${kode}`,nilai:v.nilai});
+  notifs.push(`🎫 Voucher ${kode} dipakai! +${format(v.nilai)}`);
+  vouchers=vouchers.filter(v=>v.kode!==kode);
+  saveData(); updateSaldoDisplay();
+  alert('✅ Voucher dipakai!');
+  renderVoucher();
+}
+
+// ---------- NOTIFIKASI ----------
+function renderNotif(){
+  const list=document.getElementById('listNotif');
+  list.innerHTML='';
+  notifs.forEach((n,i)=>{
+    const div=document.createElement('div');
+    div.className='list-item';
+    div.innerHTML=`<div>${n}</div><button onclick="hapusNotif(${i})">Hapus</button>`;
+    list.appendChild(div);
+  });
+}
+function hapusNotif(i){
+  notifs.splice(i,1);
+  saveData();
+  renderNotif();
+}
+
+// ---------- MUTASI / PDF ----------
+function renderMutasi(){
+  const filter=document.getElementById('filterMutasi').value;
+  const list=document.getElementById('listMutasi');
+  list.innerHTML='';
+  const now=new Date();
+  let filtered=riwayat;
+  if(filter==='hari') filtered=riwayat.filter(r=>new Date(r.tgl).toDateString()===now.toDateString());
+  if(filter==='minggu') {
+    const start=new Date(now); start.setDate(now.getDate()-7);
+    filtered=riwayat.filter(r=>new Date(r.tgl)>=start);
+  }
+  if(filter==='bulan') {
+    const start=new Date(now); start.setDate(1);
+    filtered=riwayat.filter(r=>new Date(r.tgl)>=start);
+  }
+  filtered.forEach(r=>{
+    const div=document.createElement('div');
+    div.className='list-item';
+    div.innerHTML=`<div><div>${r.ket}</div><div style="font-size:.75em;color:var(--sub)">${new Date(r.tgl).toLocaleString('id')}</div></div><div style="color:${r.nilai>0?'var(--green)':'var(--red)'}">${r.nilai>0?'+':''}${format(Math.abs(r.nilai))}</div>`;
+    list.appendChild(div);
+  });
+}
+function exportPDF(){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF();
+  doc.text('Mutasi DANA KW',14,20);
+  let y=30;
+  riwayat.forEach(r=>{
+    doc.text(r.ket,14,y);
+    doc.text((r.nilai>0?'+':'')+format(Math.abs(r.nilai)),100,y);
+    y+=10;
+  });
+  doc.save('mutasi-dana-kw.pdf');
+}
+
+// ---------- PROFILE / SETTINGS ----------
+function loadProfil(){
+  document.getElementById('profilNama').value=localStorage.getItem('dana-nama')||'User';
+  document.getElementById('profilEmail').value=localStorage.getItem('dana-email')||'user@mail.com';
+}
+function simpanProfil(){
+  localStorage.setItem('dana-nama',document.getElementById('profilNama').value);
+  localStorage.setItem('dana-email',document.getElementById('profilEmail').value);
+  alert('✅ Profil disimpan!');
+}
+function clearData(){
+  if(confirm('Hapus SEMUA data?')){
+    localStorage.clear();
+    location.reload();
+  }
+}
+function rateApp(){alert('⭐ Silakan rate di browser anda 😄');}
+function logout(){
+  if(confirm('Logout?')){
+    localStorage.clear();
+    location.reload();
+  }
+}
+
+// ---------- INIT ----------
+loadData();
+updateSaldoDisplay();
+generateQR();
+</script>
+</body>
+</html>
